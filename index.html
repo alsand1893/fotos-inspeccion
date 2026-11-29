@@ -495,13 +495,29 @@ async function generarZip() {
     const file = new File([zip], nombre, {type: 'application/zip'});
     const url = URL.createObjectURL(zip);
     I.exportado = Date.now(); await guardarI();
-    const puede = navigator.canShare && navigator.canShare({files: [file]});
     zona.innerHTML = `<div class="card ok">✔ ZIP listo: ${(zip.size / 1048576).toFixed(1)} MB · ${entradas.length - 2} fotos</div>
       <a class="btn prim big" style="display:block;text-align:center;text-decoration:none" href="${url}" download="${esc(nombre)}">⬇ Guardar en Descargas</a>
-      ${puede ? '<button class="btn big" id="compartir" style="margin-top:8px">📤 Compartir (Drive, correo…)</button>' : ''}`;
-    if (puede) $('#compartir').onclick = () => navigator.share({files: [file], title: nombre}).catch(() => {});
+      <button class="btn big" id="compartir" style="margin-top:8px">📤 Compartir (Drive, correo…)</button>
+      <div id="msgCompartir"></div>`;
+    $('#compartir').onclick = () => compartirZip(file, nombre);
   } catch (e) {
     zona.innerHTML = `<div class="card warn">No se pudo generar el ZIP: ${esc(e.message || e)}</div><button class="btn prim big" data-act="generarZip">Reintentar</button>`;
+  }
+}
+
+const PLAN_B = 'Use <b>⬇ Guardar en Descargas</b> y luego, en la app <b>Archivos</b> (o Files de Google) → Descargas, mantenga presionado el ZIP → <b>Compartir</b> → Drive.';
+async function compartirZip(file, nombre) {
+  const msg = t => { $('#msgCompartir').innerHTML = `<div class="card warn">${t}</div>`; };
+  $('#msgCompartir').innerHTML = '';
+  if (!navigator.share || !navigator.canShare || !navigator.canShare({files: [file]})) {
+    msg('Este celular no permite compartir un ZIP directamente desde la app. ' + PLAN_B); return;
+  }
+  try {
+    await navigator.share({files: [file], title: nombre});
+    if (!navigator.onLine) msg('Enviado sin internet: Drive o el correo lo subirán cuando vuelva la señal. No borre la inspección hasta verlo en la PC.');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return;          // usted cerró el menú
+    msg(`No se pudo compartir (${esc(e && e.name || e)}). ` + PLAN_B);
   }
 }
 

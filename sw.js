@@ -1,5 +1,5 @@
 // Fotos Inspección: guarda la app en el celular para que funcione sin internet.
-const CACHE = 'fotos-insp-v1';
+const CACHE = 'fotos-insp-v2';
 const ARCHIVOS = ['./', 'index.html', 'manifest.json', 'icono-192.png', 'icono-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(ARCHIVOS))); self.skipWaiting(); });
 self.addEventListener('activate', e => {

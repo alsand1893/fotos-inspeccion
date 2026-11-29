@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#8563E1">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icono-192.png">
+<title>Fotos Inspección</title>
+<style>
+:root{--p:#8563E1;--pl:#efeafd;--obs:#F56E44;--inf:#C2B1F5;--rec:#000;--tx:#1d1b24;--mu:#6d6a78;--bg:#f6f5f9;--card:#fff;--bd:#e3e0ea}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--p);color:#fff;display:flex;align-items:center;gap:8px;padding:10px 12px;padding-top:max(10px,env(safe-area-inset-top))}
+header h1{font-size:17px;margin:0;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;padding:8px 12px;font-size:16px}
+main{padding:12px 12px 120px;max-width:720px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:12px;margin:10px 0}
+.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.muted{color:var(--mu);font-size:14px}.small{font-size:13px}
+.ok{color:#1d8a4a;font-weight:600}.warn{color:#b3401c;font-weight:600}
+.btn{border:1px solid var(--bd);background:#fff;color:var(--tx);border-radius:12px;padding:10px 14px;font-size:16px;font-weight:600}
+.btn.prim{background:var(--p);border-color:var(--p);color:#fff}
+.btn.big{width:100%;padding:16px;font-size:18px}
+.btn.sm{padding:6px 10px;font-size:14px}
+.btn.ghost{background:transparent;border-color:transparent}
+.btn.danger{color:#b3261e;border-color:#f1c9c5}
+.btn:disabled{opacity:.45}
+textarea,input[type=text]{width:100%;border:1px solid var(--bd);border-radius:10px;padding:10px;font:inherit;background:#fff}
+textarea{min-height:150px}
+label.f{display:block;font-size:13px;color:var(--mu);margin:8px 0 2px}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.grid .full{grid-column:1/-1}
+.seg{display:flex;border:1px solid var(--bd);border-radius:12px;overflow:hidden;margin:8px 0}
+.seg button{flex:1;border:0;background:#fff;padding:10px 4px;font-size:14px;font-weight:600;color:var(--mu)}
+.seg button.on{background:var(--p);color:#fff}
+.seg.estado button.on[data-v=observada]{background:var(--obs)}
+.seg.estado button.on[data-v=informativa]{background:var(--inf);color:#2b2140}
+.seg.estado button.on[data-v=rechazada]{background:var(--rec)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:1px solid var(--bd);background:#fff;border-radius:999px;padding:8px 12px;font-size:14px}
+.thumbs{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.thumbs img{width:72px;height:72px;object-fit:cover;border-radius:8px;background:#ddd;display:block}
+.th{position:relative}
+.th span{position:absolute;left:3px;top:3px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;border-radius:5px;padding:0 4px}
+.obs{border-left:6px solid var(--obs)}
+.obs.e-informativa{border-left-color:var(--inf)}
+.obs.e-rechazada{border-left-color:var(--rec)}
+.obs.abierta{box-shadow:0 0 0 3px var(--p)}
+.val{border-left:6px solid var(--p)}
+.bar{position:fixed;left:0;right:0;bottom:0;z-index:6;background:#fff;border-top:1px solid var(--bd);padding:10px 12px;padding-bottom:max(10px,env(safe-area-inset-bottom));display:flex;gap:8px}
+.bar .btn{flex:1;padding:16px 8px;font-size:17px}
+.bar .btn.prim{flex:2}
+.prog{height:10px;background:var(--pl);border-radius:6px;overflow:hidden}.prog div{height:100%;width:0;background:var(--p)}
+#modal{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.55);display:flex;align-items:flex-end;justify-content:center}
+#modal[hidden]{display:none}
+#modal .sheet{background:#fff;width:100%;max-width:720px;max-height:92vh;overflow:auto;border-radius:18px 18px 0 0;padding:14px;padding-bottom:max(14px,env(safe-area-inset-bottom))}
+#modal .sheet img{width:100%;max-height:55vh;object-fit:contain;background:#111;border-radius:10px}
+#modal .sheet .btn{width:100%;margin:4px 0;text-align:left}
+h2{font-size:17px;margin:14px 0 6px}h3{font-size:16px;margin:0}
+.nm{font-weight:700;word-break:break-word}
+</style>
+</head>
+<body>
+<header><button id="atras" hidden>←</button><h1 id="titulo">Fotos Inspección</h1></header>
+<main id="app"></main>
+<input type="file" id="cam" accept="image/*" capture="environment" hidden>
+<input type="file" id="gal" accept="image/*" multiple hidden>
+<div id="modal" hidden></div>
+<script>
+"use strict";
+/* ============================================================ utilidades */
+const $ = s => document.querySelector(s);
+const app = $('#app');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const pad = n => String(n).padStart(2, '0');
+const sinTildes = s => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '');
+const normTxt = s => sinTildes(s).toLowerCase().replace(/\s+/g, ' ').trim();
+const slug = s => normTxt(s).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '') || 'ambiente';
+
+/* ============================================================ base de datos (IndexedDB) */
+let db;
+function abrirDB() {
+  return new Promise((res, rej) => {
+    const r = indexedDB.open('fotos-inspeccion', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      d.createObjectStore('insp', {keyPath: 'id'});
+      d.createObjectStore('fotos', {keyPath: 'id'}).createIndex('insp', 'insp');
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+function tx(store, mode, fn) {
+  return new Promise((res, rej) => {
+    const t = db.transaction(store, mode), s = t.objectStore(store);
+    let out; const r = fn(s);
+    if (r) r.onsuccess = () => { out = r.result; };
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const dbPut = (st, v) => tx(st, 'readwrite', s => s.put(v));
+const dbGet = (st, k) => tx(st, 'readonly', s => s.get(k));
+const dbDel = (st, k) => tx(st, 'readwrite', s => s.delete(k));
+const dbAll = st => tx(st, 'readonly', s => s.getAll());
+const fotosDe = id => tx('fotos', 'readonly', s => s.index('insp').getAll(id));
+const fotosDeKeys = id => tx('fotos', 'readonly', s => s.index('insp').getAllKeys(id));
+
+/* ============================================================ estado */
+let S = {};
+try { S = JSON.parse(localStorage.getItem('fi_estado') || '{}'); } catch (e) { S = {}; }
+S.view = S.view || 'inicio';
+let I = null;                 // inspección actual
+function setS(o, sinRender) { Object.assign(S, o); localStorage.setItem('fi_estado', JSON.stringify(S)); if (!sinRender) render(); }
+async function guardarI() { I.mod = Date.now(); await dbPut('insp', I); }
+const amb = () => I && I.ambientes.find(a => a.id === S.ambId);
+
+/* ============================================================ lectura del texto de WhatsApp */
+const CLAVES = [
+  ['inspector', /inspector/],
+  ['fecha', /fecha/],
+  ['hora', /\bhora/],
+  ['propietario', /propietari|cliente|titular|comprador/],
+  ['direccion', /direcci/],
+  ['dpto', /dpto|depa|unidad/],
+  ['celular', /celular|telef|movil|whats|contacto/],
+  ['servicio', /tipo|servicio/],
+  ['metraje', /metraje|\barea|m2|m²/],
+  ['inmobiliaria', /inmobiliari|constructora/],
+  ['proyecto', /proyecto|edificio/],
+];
+function parsear(txt) {
+  const d = {};
+  for (const linea of String(txt).split(/\r?\n/)) {
+    const m = linea.match(/^[^\p{L}\d]*([^:：]{2,40}?)\s*[:：]\s*(.+)$/u);
+    if (!m) continue;
+    const lab = normTxt(m[1]).replace(/[*_~]/g, '').trim();
+    const val = m[2].replace(/[*_~]/g, '').trim();
+    if (!val) continue;
+    for (const [k, re] of CLAVES) if (!d[k] && re.test(lab)) { d[k] = val; break; }
+  }
+  if (d.propietario) Object.assign(d, partirNombre(d.propietario));
+  return d;
+}
+function partirNombre(full) {
+  const t = full.trim().split(/\s+/);
+  if (t.length === 1) return {nombre: '', apellido: t[0]};
+  // Nombre Apellido1 Apellido2 -> apellido paterno = penúltimo; Nombre Apellido -> último
+  return {nombre: t[0], apellido: t.length >= 3 ? t[t.length - 2] : t[t.length - 1]};
+}
+function tipoDesde(serv) {
+  const s = normTxt(serv);
+  if (/comun|aacc|a\.?a\.?c\.?c/.test(s)) return 'aacc';
+  if (/segundo|usado|reventa/.test(s)) return 'segundo';
+  return 'nuevo';
+}
+function fechaPartes(f) {
+  const m = String(f || '').match(/(\d{1,2})\s*[\/\-.]\s*(\d{1,2})\s*[\/\-.]\s*(\d{2,4})/);
+  if (!m) return null;
+  let y = m[3]; if (y.length === 2) y = '20' + y;
+  return {d: pad(+m[1]), m: pad(+m[2]), y};
+}
+const MESES = ['ENE','FEB','MAR','ABR','MAY','JUN','JUL','AGO','SET','OCT','NOV','DIC'];
+const mayus = s => String(s || '').trim().toUpperCase();
+const capital = s => { s = String(s || '').trim().toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+function nombreCarpeta(x) {
+  const d = x.datos || {}, f = fechaPartes(d.fecha);
+  const partes = [f ? `${f.d}-${f.m}-${f.y}` : '??-??-????', mayus(d.inmobiliaria) || 'INMOBILIARIA', mayus(d.proyecto) || 'PROYECTO'];
+  const ape = x.tipo === 'aacc' ? 'AACC' : (mayus(d.apellido) || 'APELLIDO');
+  return `${partes.join(' - ')} (${ape})`;
+}
+function nombreArchivo(x) {
+  const d = x.datos || {}, f = fechaPartes(d.fecha);
+  const fe = f ? `${f.d}${MESES[+f.m - 1] || '???'}${f.y}` : 'FECHA';
+  const quien = x.tipo === 'aacc' ? 'AACC' : `${mayus(d.apellido) || 'APELLIDO'}, ${capital(d.nombre) || 'Nombre'}`;
+  return `INS_${fe}_${mayus(d.inmobiliaria) || 'INMOBILIARIA'}_ED-${mayus(d.proyecto) || 'PROYECTO'}_${quien}`;
+}
+const tieneDatos = x => x.datos && (x.datos.proyecto || x.datos.propietario || x.datos.inmobiliaria);
+
+/* ============================================================ ambientes */
+const PRESETS = {
+  dpto: ['Dormitorio principal','Baño principal','Dormitorio secundario','Baño secundario','Dormitorio 3','Baño de visita','Sala','Comedor','Balcón','Balcón sala','Balcón dormitorio','Terraza','Pasadizo','Cocina','Kitchenette','Lavandería','Estudio','Depósito','Estacionamiento'],
+  aacc: ['Escalera','Pasadizo','Hall de ascensores','Lobby','Sótano','Azotea','Cuarto de bombas','Cuarto de basura','Gimnasio','SUM','Fachada','Ingreso'],
+};
+const COD = {
+  'dormitorio principal':'01_dorm_principal','bano principal':'02_bano_principal','dormitorio secundario':'03_dorm_secundario',
+  'bano secundario':'04_bano_secundario','sala':'05_sala','balcon':'06_balcon','balcon sala':'06a_balcon_sala',
+  'balcon dormitorio':'06b_balcon_dormitorio','pasadizo':'07_pasadizo','cocina':'08_cocina','kitchenette':'08_kitchenette',
+  'lavanderia':'09_lavanderia','estudio':'10_estudio','deposito':'11_deposito','estacionamiento':'12_estacionamiento',
+};
+function carpetas(x) {
+  const usadas = new Set(); let n = 13;
+  return x.ambientes.map((a, i) => {
+    const k = normTxt(a.nombre);
+    let c;
+    if (x.tipo === 'aacc') c = pad(i + 1) + '_' + slug(a.nombre);
+    else if (COD[k] && !usadas.has(COD[k])) c = COD[k];
+    else c = pad(n++) + '_' + slug(a.nombre);
+    while (usadas.has(c)) c += '_' + (i + 1);
+    usadas.add(c); return c;
+  });
+}
+const fotosAmb = a => a.validadas.length + a.obs.reduce((s, o) => s + o.fotos.length, 0);
+function contar(x) {
+  let fotos = 0, obs = 0;
+  for (const a of x.ambientes) { fotos += fotosAmb(a); obs += a.obs.filter(o => o.fotos.length).length; }
+  return {fotos, obs};
+}
+
+/* ============================================================ miniaturas */
+const urls = new Map();
+async function miniatura(file) {
+  try {
+    const bmp = await createImageBitmap(file, {resizeWidth: 220, resizeQuality: 'medium', imageOrientation: 'from-image'});
+    const c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+    c.getContext('2d').drawImage(bmp, 0, 0); bmp.close && bmp.close();
+    return await new Promise(r => c.toBlob(r, 'image/jpeg', 0.7));
+  } catch (e) { return null; }
+}
+async function urlMini(id) {
+  if (urls.has(id)) return urls.get(id);
+  const f = await dbGet('fotos', id);
+  const u = f ? URL.createObjectURL(f.thumb || f.blob) : '';
+  urls.set(id, u); return u;
+}
+async function pintarMinis() {
+  for (const img of document.querySelectorAll('img[data-foto]')) img.src = await urlMini(img.dataset.foto);
+}
+const thumbsHTML = (ids, ofs) => `<div class="thumbs">${ids.map((id, j) =>
+  `<div class="th" data-act="verFoto" data-id="${id}"><img data-foto="${id}" alt=""><span>${ofs + j + 1}</span></div>`).join('')}</div>`;
+
+/* ============================================================ cámara */
+function tomar(destino, galeria) {      // destino: {amb, obs|null}
+  setS({destino}, true);
+  const inp = galeria ? $('#gal') : $('#cam');
+  inp.value = ''; inp.click();
+}
+async function recibir(files) {
+  if (!files || !files.length) { render(); return; }
+  const dest = S.destino; if (!I || !dest) return;
+  const a = I.ambientes.find(z => z.id === dest.amb); if (!a) return;
+  let lista = a.validadas;
+  if (dest.obs) { const o = a.obs.find(z => z.id === dest.obs); if (o) lista = o.fotos; }
+  aviso('Guardando foto…');
+  for (const f of files) {
+    const id = uid(); const thumb = await miniatura(f);
+    await dbPut('fotos', {id, insp: I.id, blob: f, thumb, ts: Date.now(), mod: f.lastModified || 0, tipo: f.type || '', nombre: f.name || ''});
+    lista.push(id);
+  }
+  await guardarI(); render();
+}
+$('#cam').addEventListener('change', e => recibir(e.target.files));
+$('#gal').addEventListener('change', e => recibir(e.target.files));
+
+/* ============================================================ modal */
+function modal(html) { const m = $('#modal'); m.innerHTML = `<div class="sheet">${html}</div>`; m.hidden = false; }
+function cerrarModal() { const m = $('#modal'); m.hidden = true; m.innerHTML = ''; }
+$('#modal').addEventListener('click', e => { if (e.target.id === 'modal') cerrarModal(); });
+function confirmar(texto, si = 'Sí, eliminar') {
+  return new Promise(res => {
+    modal(`<p>${texto}</p><button class="btn danger" id="mSi">${esc(si)}</button><button class="btn" id="mNo">Cancelar</button>`);
+    $('#mSi').onclick = () => { cerrarModal(); res(true); };
+    $('#mNo').onclick = () => { cerrarModal(); res(false); };
+  });
+}
+function aviso(t) { app.insertAdjacentHTML('afterbegin', `<div class="card muted">${esc(t)}</div>`); }
+
+/* ============================================================ vistas */
+function cabecera(t, atras) { $('#titulo').textContent = t; $('#atras').hidden = !atras; }
+$('#atras').onclick = () => {
+  const v = S.view;
+  if (v === 'ambiente' || v === 'exportar') setS({view: 'ambientes'});
+  else if (v === 'ambientes' || v === 'proyecto') setS({view: 'inicio', inspId: null});
+  else setS({view: 'inicio'});
+};
+
+async function render() {
+  if (S.inspId && (!I || I.id !== S.inspId)) I = await dbGet('insp', S.inspId);
+  if (!S.inspId) I = null;
+  if (!I && S.view !== 'inicio') S.view = 'inicio';
+  if (S.view === 'ambiente' && !amb()) S.view = 'ambientes';
+  document.querySelectorAll('.bar').forEach(b => b.remove());
+  ({inicio: vInicio, proyecto: vProyecto, ambientes: vAmbientes, ambiente: vAmbiente, exportar: vExportar})[S.view]();
+}
+
+/* ---------- inicio */
+async function vInicio() {
+  cabecera('Fotos Inspección', false);
+  const lista = (await dbAll('insp')).sort((a, b) => b.creado - a.creado);
+  app.innerHTML = `<button class="btn prim big" data-act="nueva">+ Nueva inspección</button>
+  ${lista.map(x => { const n = contar(x); return `<div class="card row" data-act="abrir" data-id="${x.id}">
+    <div class="grow"><div class="nm">${esc(tieneDatos(x) ? nombreCarpeta(x) : 'Inspección sin datos')}</div>
+    <div class="muted">${n.fotos} fotos · ${n.obs} observaciones · ${x.ambientes.length} ambientes
+    ${x.exportado ? '· <span class="ok">exportado</span>' : (n.fotos ? '· <span class="warn">sin exportar</span>' : '')}</div></div>
+    <button class="btn sm ghost" data-act="borrarInsp" data-id="${x.id}">🗑</button></div>`; }).join('') || '<p class="muted">Aún no hay inspecciones.</p>'}
+  <p class="muted small" id="espacio"></p>`;
+  if (navigator.storage && navigator.storage.estimate) {
+    const e = await navigator.storage.estimate();
+    const el = $('#espacio'); if (el) el.textContent = `Espacio usado: ${(e.usage / 1048576).toFixed(0)} MB de ${(e.quota / 1073741824).toFixed(1)} GB disponibles.`;
+  }
+}
+
+/* ---------- proyecto (texto de WhatsApp) */
+const CAMPOS = [['propietario','Propietario','full'],['nombre','Nombre'],['apellido','Apellido (carpeta)'],['fecha','Fecha'],['hora','Hora'],
+  ['inmobiliaria','Inmobiliaria'],['proyecto','Proyecto'],['dpto','N° Dpto.'],['metraje','Metraje'],['direccion','Dirección','full'],
+  ['celular','Celular'],['inspector','Inspector'],['servicio','Tipo de servicio','full']];
+function vProyecto() {
+  cabecera('Datos del proyecto', true);
+  const d = I.datos || {};
+  app.innerHTML = `<label class="f">Pegue aquí el mensaje de WhatsApp con los datos del servicio</label>
+  <textarea id="txt" placeholder="📋 DATOS DEL SERVICIO&#10;* Inspector: …&#10;* Fecha de servicio: …">${esc(I.texto || '')}</textarea>
+  <div class="row" style="margin-top:8px"><button class="btn" data-act="pegar">📋 Pegar</button><button class="btn prim" data-act="leer">Leer datos</button></div>
+  <h2>Tipo de inspección</h2>
+  <div class="seg" id="tipo">${[['nuevo','Dpto. nuevo'],['segundo','Segundo uso'],['aacc','Áreas comunes']].map(([v, t]) =>
+    `<button data-act="tipo" data-v="${v}" class="${I.tipo === v ? 'on' : ''}">${t}</button>`).join('')}</div>
+  <div class="card"><div class="muted small">Proyecto (para reconocerlo en la PC)</div><div class="nm" id="prevC"></div><div class="muted small" id="prevA"></div></div>
+  <div class="grid">${CAMPOS.map(([k, t, full]) => `<div class="${full ? 'full' : ''}"><label class="f">${t}</label>
+    <input type="text" data-campo="${k}" value="${esc(d[k] || '')}"></div>`).join('')}</div>
+  <div style="height:14px"></div><button class="btn prim big" data-act="aAmbientes">Siguiente →</button>`;
+  previa();
+  $('#txt').addEventListener('input', e => { I.texto = e.target.value; guardarLuego(); });
+  app.querySelectorAll('input[data-campo]').forEach(inp => inp.addEventListener('input', e => {
+    I.datos[e.target.dataset.campo] = e.target.value; previa(); guardarLuego();
+  }));
+}
+function previa() { const c = $('#prevC'); if (c) { c.textContent = nombreCarpeta(I); $('#prevA').textContent = nombreArchivo(I); } }
+let tGuardar; function guardarLuego() { clearTimeout(tGuardar); tGuardar = setTimeout(guardarI, 400); }
+
+/* ---------- lista de ambientes */
+function vAmbientes() {
+  cabecera(tieneDatos(I) ? nombreCarpeta(I) : 'Ambientes', true);
+  const lista = I.tipo === 'aacc' ? PRESETS.aacc : PRESETS.dpto;
+  const n = contar(I);
+  app.innerHTML = `<h2>Agregar ambiente</h2>
+  <div class="chips">${lista.map(p => `<button class="chip" data-act="preset" data-v="${esc(p)}">${esc(p)}</button>`).join('')}</div>
+  <div class="row" style="margin-top:8px"><input type="text" id="nuevoAmb" class="grow" style="flex:1" placeholder="${I.tipo === 'aacc' ? 'Ej.: Escalera - Piso 3' : 'Otro ambiente'}">
+  <button class="btn prim" data-act="agregarAmb">Agregar</button></div>
+  <h2>Ambientes (${I.ambientes.length}) · ${n.fotos} fotos · ${n.obs} observaciones</h2>
+  ${I.ambientes.map((a, i) => { const no = a.obs.filter(o => o.fotos.length).length; return `<div class="card row" data-act="abrirAmb" data-id="${a.id}">
+    <div class="grow"><div class="nm">${esc(a.nombre)}</div><div class="muted small">${a.validadas.length} validadas · ${no} observaciones · ${fotosAmb(a)} fotos</div></div>
+    <button class="btn sm" data-act="subir" data-id="${a.id}" ${i ? '' : 'disabled'}>↑</button>
+    <button class="btn sm" data-act="bajar" data-id="${a.id}" ${i < I.ambientes.length - 1 ? '' : 'disabled'}>↓</button>
+    <button class="btn sm ghost" data-act="menuAmb" data-id="${a.id}">⋯</button></div>`; }).join('') || '<p class="muted">Toque un ambiente de arriba para empezar.</p>'}
+  <button class="btn" data-act="aProyecto" style="width:100%;margin-top:6px">✏️ Datos del proyecto</button>`;
+  document.body.insertAdjacentHTML('beforeend', `<div class="bar"><button class="btn prim" data-act="aExportar" ${n.fotos ? '' : 'disabled'}>📦 Exportar ZIP</button></div>`);
+}
+async function agregarAmb(nombre) {
+  nombre = String(nombre || '').trim(); if (!nombre) return;
+  const a = {id: uid(), nombre, validadas: [], obs: []};
+  I.ambientes.push(a); await guardarI();
+  setS({view: 'ambiente', ambId: a.id, obsAbierta: null});
+}
+
+/* ---------- dentro de un ambiente */
+function vAmbiente() {
+  const a = amb();
+  cabecera(a.nombre, true);
+  let num = a.validadas.length;
+  app.innerHTML = `<div class="card val"><div class="row"><h3 class="grow">Validadas / instrumentos</h3><span class="muted">${a.validadas.length} fotos</span></div>
+    <div class="muted small">Fotos sueltas, sin agrupar.</div>${thumbsHTML(a.validadas, 0)}
+    <div class="row"><button class="btn sm" data-act="foto" data-obs="">📷 Foto validada</button><button class="btn sm" data-act="galeria" data-obs="">🖼 Galería</button></div></div>
+  ${a.obs.map((o, i) => { const ab = S.obsAbierta === o.id; const h = `<div class="card obs e-${o.estado} ${ab ? 'abierta' : ''}" id="o_${o.id}">
+    <div class="row"><h3 class="grow">Observación ${i + 1}${ab ? ' · <span style="color:var(--p)">abierta</span>' : ''}</h3><span class="muted">${o.fotos.length} foto${o.fotos.length === 1 ? '' : 's'}</span></div>
+    ${o.fotos.length ? thumbsHTML(o.fotos, num) : '<p class="muted small">Sin fotos todavía.</p>'}
+    <div class="seg estado">${['observada','informativa','rechazada'].map(v => `<button data-act="estado" data-obs="${o.id}" data-v="${v}" class="${o.estado === v ? 'on' : ''}">${capital(v)}</button>`).join('')}</div>
+    <input type="text" data-nota="${o.id}" value="${esc(o.nota || '')}" placeholder="Nota corta (opcional)">
+    <div class="row" style="margin-top:8px"><button class="btn sm" data-act="foto" data-obs="${o.id}">📷 + foto</button><button class="btn sm" data-act="galeria" data-obs="${o.id}">🖼</button>
+    ${ab ? `<button class="btn sm" data-act="cerrarObs">✔ Cerrar</button>` : ''}<span class="grow"></span><button class="btn sm ghost danger" data-act="borrarObs" data-obs="${o.id}">🗑</button></div></div>`;
+    num += o.fotos.length; return h; }).join('')}`;
+  app.querySelectorAll('input[data-nota]').forEach(inp => inp.addEventListener('input', e => {
+    const o = a.obs.find(z => z.id === e.target.dataset.nota); if (o) { o.nota = e.target.value; guardarLuego(); }
+  }));
+  const abierta = a.obs.find(o => o.id === S.obsAbierta);
+  document.body.insertAdjacentHTML('beforeend', abierta
+    ? `<div class="bar"><button class="btn" data-act="cerrarObs">✔ Cerrar obs.</button><button class="btn prim" data-act="foto" data-obs="${abierta.id}">📷 Otra foto (obs. ${a.obs.indexOf(abierta) + 1})</button></div>`
+    : `<div class="bar"><button class="btn" data-act="foto" data-obs="">📷 Validada</button><button class="btn prim" data-act="nuevaObs">➕ Nueva observación</button></div>`);
+  pintarMinis();
+  if (abierta) { const el = document.getElementById('o_' + abierta.id); if (el) el.scrollIntoView({block: 'center'}); }
+}
+function cerrarAbierta(a) {
+  const o = a.obs.find(z => z.id === S.obsAbierta);
+  if (o && !o.fotos.length) a.obs.splice(a.obs.indexOf(o), 1);
+  S.obsAbierta = null;
+}
+async function verFoto(id) {
+  const a = amb(); const f = await dbGet('fotos', id); if (!f) return;
+  const url = URL.createObjectURL(f.blob);
+  const dondeObs = a.obs.find(o => o.fotos.includes(id));
+  const destinos = [['', 'Validadas / instrumentos'], ...a.obs.map((o, i) => [o.id, `Observación ${i + 1}`]), ['__nueva', 'Nueva observación']]
+    .filter(([k]) => k !== (dondeObs ? dondeObs.id : ''));
+  modal(`<img src="${url}" alt=""><div class="muted small">${new Date(f.ts).toLocaleString()}</div>
+    <h2>Mover a…</h2>${destinos.map(([k, t]) => `<button class="btn" data-mover="${k}">➜ ${t}</button>`).join('')}
+    <button class="btn danger" id="mBorrar">🗑 Eliminar esta foto de la app</button><button class="btn" id="mCerrar">Cerrar</button>`);
+  const fin = () => { URL.revokeObjectURL(url); };
+  $('#mCerrar').onclick = () => { fin(); cerrarModal(); };
+  document.querySelectorAll('[data-mover]').forEach(b => b.onclick = async () => {
+    quitarDeListas(a, id);
+    let k = b.dataset.mover;
+    if (k === '__nueva') { const o = {id: uid(), fotos: [], estado: 'observada', nota: ''}; a.obs.push(o); k = o.id; }
+    if (!k) a.validadas.push(id); else a.obs.find(o => o.id === k).fotos.push(id);
+    limpiarVacias(a); await guardarI(); fin(); cerrarModal(); render();
+  });
+  $('#mBorrar').onclick = async () => {
+    fin();
+    if (!await confirmar('¿Eliminar esta foto? No se puede recuperar.')) return;
+    quitarDeListas(a, id); limpiarVacias(a); await dbDel('fotos', id); urls.delete(id); await guardarI(); render();
+  };
+}
+function quitarDeListas(a, id) {
+  a.validadas = a.validadas.filter(z => z !== id);
+  a.obs.forEach(o => { o.fotos = o.fotos.filter(z => z !== id); });
+}
+function limpiarVacias(a) { a.obs = a.obs.filter(o => o.fotos.length || o.id === S.obsAbierta); }
+
+/* ---------- exportar */
+function vExportar() {
+  cabecera('Exportar', true);
+  const avisos = [];
+  if (!tieneDatos(I)) avisos.push('Faltan los datos del proyecto (pegue el WhatsApp).');
+  I.ambientes.forEach(a => { if (!fotosAmb(a)) avisos.push(`"${a.nombre}" no tiene fotos (no se exporta).`); });
+  const carps = carpetas(I);
+  app.innerHTML = `<div class="card"><div class="muted small">Proyecto</div><div class="nm">${esc(nombreCarpeta(I))}</div></div>
+  ${avisos.map(t => `<div class="card warn">⚠ ${esc(t)}</div>`).join('')}
+  <div class="card">${I.ambientes.filter(fotosAmb).map(a => `<div><b>${esc(a.nombre)}</b> <span class="muted small">→ Fotos/${esc(carps[I.ambientes.indexOf(a)])}</span><br>
+    <span class="muted small">${a.validadas.length} validadas · ${a.obs.filter(o => o.fotos.length).map((o, i) => `O${i + 1}: ${o.fotos.length}`).join(' · ') || 'sin observaciones'}</span></div>`).join('<hr style="border:0;border-top:1px solid var(--bd)">')}</div>
+  <div id="zona"><button class="btn prim big" data-act="generarZip">Generar ZIP</button></div>
+  <p class="muted small">Las fotos se guardan sin recomprimir. Después de pasar el ZIP a la PC, revise que abra bien antes de borrar la inspección de la app.</p>`;
+}
+const CRC_T = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC_T[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+function dos(dt) { return {t: (dt.getHours() << 11) | (dt.getMinutes() << 5) | (dt.getSeconds() >> 1), d: ((dt.getFullYear() - 1980) << 9) | ((dt.getMonth() + 1) << 5) | dt.getDate()}; }
+async function hacerZip(entradas, progreso) {
+  const enc = new TextEncoder(), partes = [], central = []; let off = 0;
+  for (let i = 0; i < entradas.length; i++) {
+    const e = entradas[i], blob = e.blob, buf = new Uint8Array(await blob.arrayBuffer());
+    const crc = crc32(buf), size = buf.length, nom = enc.encode(e.path), t = dos(e.fecha || new Date());
+    const lh = new DataView(new ArrayBuffer(30));
+    lh.setUint32(0, 0x04034b50, true); lh.setUint16(4, 20, true); lh.setUint16(6, 0x0800, true); lh.setUint16(8, 0, true);
+    lh.setUint16(10, t.t, true); lh.setUint16(12, t.d, true); lh.setUint32(14, crc, true); lh.setUint32(18, size, true);
+    lh.setUint32(22, size, true); lh.setUint16(26, nom.length, true); lh.setUint16(28, 0, true);
+    partes.push(lh.buffer, nom, blob);
+    const ch = new DataView(new ArrayBuffer(46));
+    ch.setUint32(0, 0x02014b50, true); ch.setUint16(4, 20, true); ch.setUint16(6, 20, true); ch.setUint16(8, 0x0800, true);
+    ch.setUint16(10, 0, true); ch.setUint16(12, t.t, true); ch.setUint16(14, t.d, true); ch.setUint32(16, crc, true);
+    ch.setUint32(20, size, true); ch.setUint32(24, size, true); ch.setUint16(28, nom.length, true); ch.setUint32(42, off, true);
+    central.push(ch.buffer, nom);
+    off += 30 + nom.length + size;
+    if (progreso) progreso(i + 1, entradas.length);
+  }
+  const cd = central.reduce((s, b) => s + b.byteLength, 0), end = new DataView(new ArrayBuffer(22));
+  end.setUint32(0, 0x06054b50, true); end.setUint16(8, entradas.length, true); end.setUint16(10, entradas.length, true);
+  end.setUint32(12, cd, true); end.setUint32(16, off, true);
+  return new Blob([...partes, ...central, end.buffer], {type: 'application/zip'});
+}
+function extDe(f) {
+  const t = (f.tipo || '').toLowerCase();
+  if (t.includes('jpeg') || t.includes('jpg')) return 'jpg';
+  if (t.includes('png')) return 'png';
+  if (t.includes('heic') || t.includes('heif')) return 'heic';
+  if (t.includes('webp')) return 'webp';
+  const m = (f.nombre || '').match(/\.([a-z0-9]{2,5})$/i); return m ? m[1].toLowerCase() : 'jpg';
+}
+function armar(x, mapa) {
+  const carps = carpetas(x), grupos = {}, entradas = [], titulos = new Set();
+  x.ambientes.forEach((a, i) => {
+    if (!fotosAmb(a)) return;
+    const base = mayus(a.nombre); let k = base, j = 2; while (titulos.has(k)) k = `${base} (${j++})`; titulos.add(k);
+    let n = 0;
+    const num = id => { const f = mapa.get(id); n++; const s = pad(n);
+      entradas.push({path: `Fotos/${carps[i]}/${s}.${extDe(f)}`, blob: f.blob, fecha: new Date(f.ts)}); return s; };
+    const g = {ambiente: a.nombre, carpeta: carps[i], validadas: a.validadas.filter(id => mapa.has(id)).map(num), observaciones: []};
+    let on = 0;
+    a.obs.forEach(o => { const fs = o.fotos.filter(id => mapa.has(id)); if (!fs.length) return;
+      g.observaciones.push({n: ++on, fotos: fs.map(num), estado: o.estado, nota: o.nota || ''}); });
+    grupos[k] = g;
+  });
+  return {grupos, entradas};
+}
+async function generarZip() {
+  const zona = $('#zona');
+  zona.innerHTML = `<div class="muted" id="pt">Preparando…</div><div class="prog"><div id="pb"></div></div>`;
+  try {
+    const fotos = await fotosDe(I.id), mapa = new Map(fotos.map(f => [f.id, f]));
+    const {grupos, entradas} = armar(I, mapa);
+    const proyecto = {app: 'Fotos Inspección', version: 1, exportado: new Date().toISOString(), carpeta_proyecto: nombreCarpeta(I),
+      archivo: nombreArchivo(I), tipo: I.tipo, datos: I.datos, texto_whatsapp: I.texto || ''};
+    const js = o => new Blob([JSON.stringify(o, null, 2)], {type: 'application/json'});
+    entradas.unshift({path: 'proyecto.json', blob: js(proyecto)}, {path: 'grupos.json', blob: js(grupos)});
+    const zip = await hacerZip(entradas, (a, b) => { $('#pt').textContent = `Empaquetando ${a} de ${b}…`; $('#pb').style.width = (100 * a / b) + '%'; });
+    const nombre = nombreCarpeta(I).replace(/[\\/:*?"<>|]/g, '_') + '.zip';
+    const file = new File([zip], nombre, {type: 'application/zip'});
+    const url = URL.createObjectURL(zip);
+    I.exportado = Date.now(); await guardarI();
+    const puede = navigator.canShare && navigator.canShare({files: [file]});
+    zona.innerHTML = `<div class="card ok">✔ ZIP listo: ${(zip.size / 1048576).toFixed(1)} MB · ${entradas.length - 2} fotos</div>
+      <a class="btn prim big" style="display:block;text-align:center;text-decoration:none" href="${url}" download="${esc(nombre)}">⬇ Guardar en Descargas</a>
+      ${puede ? '<button class="btn big" id="compartir" style="margin-top:8px">📤 Compartir (Drive, correo…)</button>' : ''}`;
+    if (puede) $('#compartir').onclick = () => navigator.share({files: [file], title: nombre}).catch(() => {});
+  } catch (e) {
+    zona.innerHTML = `<div class="card warn">No se pudo generar el ZIP: ${esc(e.message || e)}</div><button class="btn prim big" data-act="generarZip">Reintentar</button>`;
+  }
+}
+
+/* ============================================================ acciones (un solo manejador) */
+document.addEventListener('click', async e => {
+  const el = e.target.closest('[data-act]'); if (!el) return;
+  const act = el.dataset.act, id = el.dataset.id;
+  e.stopPropagation();
+  switch (act) {
+    case 'nueva': {
+      const x = {id: uid(), creado: Date.now(), tipo: 'nuevo', texto: '', datos: {}, ambientes: [], exportado: null};
+      await dbPut('insp', x); I = x; setS({inspId: x.id, view: 'proyecto'}); break;
+    }
+    case 'abrir': I = await dbGet('insp', id); setS({inspId: id, view: I.ambientes.length ? 'ambientes' : 'proyecto'}); break;
+    case 'borrarInsp': {
+      const x = await dbGet('insp', id); const n = contar(x);
+      const txt = x.exportado ? `¿Eliminar "${esc(nombreCarpeta(x))}" y sus ${n.fotos} fotos de la app?`
+        : `<b class="warn">Esta inspección NO se ha exportado.</b> ¿Eliminar "${esc(nombreCarpeta(x))}" y sus ${n.fotos} fotos? Se perderán.`;
+      if (!await confirmar(txt)) return;
+      for (const k of await fotosDeKeys(id)) await dbDel('fotos', k);
+      await dbDel('insp', id); render(); break;
+    }
+    case 'pegar':
+      try { const t = await navigator.clipboard.readText(); $('#txt').value = t; I.texto = t; } catch (err) { $('#txt').focus(); return; }
+      // continúa con leer
+    case 'leer': {
+      I.texto = $('#txt').value; const d = parsear(I.texto);
+      I.datos = Object.assign({}, I.datos, d);
+      if (d.servicio) I.tipo = tipoDesde(d.servicio);
+      await guardarI(); render(); break;
+    }
+    case 'tipo': I.tipo = el.dataset.v; await guardarI(); render(); break;
+    case 'aAmbientes': await guardarI(); setS({view: 'ambientes'}); break;
+    case 'aProyecto': setS({view: 'proyecto'}); break;
+    case 'aExportar': setS({view: 'exportar'}); break;
+    case 'preset':
+      if (I.tipo === 'aacc') { const inp = $('#nuevoAmb'); inp.value = el.dataset.v + ' - '; inp.focus(); }
+      else agregarAmb(el.dataset.v);
+      break;
+    case 'agregarAmb': agregarAmb($('#nuevoAmb').value); break;
+    case 'abrirAmb': setS({view: 'ambiente', ambId: id, obsAbierta: null}); break;
+    case 'subir': case 'bajar': {
+      const i = I.ambientes.findIndex(a => a.id === id), j = act === 'subir' ? i - 1 : i + 1;
+      if (j < 0 || j >= I.ambientes.length) return;
+      [I.ambientes[i], I.ambientes[j]] = [I.ambientes[j], I.ambientes[i]]; await guardarI(); render(); break;
+    }
+    case 'menuAmb': {
+      const a = I.ambientes.find(z => z.id === id);
+      modal(`<h2>${esc(a.nombre)}</h2><label class="f">Nombre</label><input type="text" id="mNom" value="${esc(a.nombre)}">
+        <button class="btn prim" id="mRen" style="margin-top:8px">Guardar nombre</button>
+        <button class="btn danger" id="mDel">🗑 Eliminar ambiente (${fotosAmb(a)} fotos)</button><button class="btn" id="mNo">Cancelar</button>`);
+      $('#mNo').onclick = cerrarModal;
+      $('#mRen').onclick = async () => { const v = $('#mNom').value.trim(); if (v) { a.nombre = v; await guardarI(); } cerrarModal(); render(); };
+      $('#mDel').onclick = async () => {
+        if (!await confirmar(`¿Eliminar "${esc(a.nombre)}" y sus ${fotosAmb(a)} fotos?`)) return;
+        for (const f of [...a.validadas, ...a.obs.flatMap(o => o.fotos)]) await dbDel('fotos', f);
+        I.ambientes = I.ambientes.filter(z => z !== a); await guardarI(); render();
+      };
+      break;
+    }
+    case 'verFoto': verFoto(id); break;
+    case 'foto': case 'galeria': {
+      const a = amb(), obs = el.dataset.obs || null;
+      if (obs && S.obsAbierta !== obs) { cerrarAbierta(a); S.obsAbierta = obs; await guardarI(); }
+      tomar({amb: a.id, obs}, act === 'galeria'); break;
+    }
+    case 'nuevaObs': {
+      const a = amb(); cerrarAbierta(a);
+      const o = {id: uid(), fotos: [], estado: 'observada', nota: ''}; a.obs.push(o);
+      await guardarI(); setS({obsAbierta: o.id}, true);
+      tomar({amb: a.id, obs: o.id}, false); render(); break;
+    }
+    case 'cerrarObs': { const a = amb(); cerrarAbierta(a); await guardarI(); setS({obsAbierta: null}); break; }
+    case 'estado': { const o = amb().obs.find(z => z.id === el.dataset.obs); o.estado = el.dataset.v; await guardarI(); render(); break; }
+    case 'borrarObs': {
+      const a = amb(), o = a.obs.find(z => z.id === el.dataset.obs);
+      if (o.fotos.length && !await confirmar(`¿Eliminar esta observación y sus ${o.fotos.length} fotos?`)) return;
+      for (const f of o.fotos) await dbDel('fotos', f);
+      a.obs = a.obs.filter(z => z !== o); if (S.obsAbierta === o.id) S.obsAbierta = null;
+      await guardarI(); setS({}); break;
+    }
+    case 'generarZip': generarZip(); break;
+  }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'nuevoAmb') agregarAmb(e.target.value); });
+
+/* ============================================================ arranque */
+(async () => {
+  db = await abrirDB();
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+  render();
+})();
+</script>
+</body>
+</html>
